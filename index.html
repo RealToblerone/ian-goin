@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ian goin</title>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    background: #000;
+    overflow: hidden;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+    user-select: none;
+  }
+  #video {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: auto;
+    height: auto;
+    max-width: 100vw;
+    max-height: 100vh;
+    background: #000;
+  }
+</style>
+</head>
+<body>
+<video id="video" src="video.mp4" loop playsinline preload="auto" disablepictureinpicture></video>
+<script>
+  var video = document.getElementById('video');
+  video.disableRemotePlayback = true;
+
+  function playWithSound() {
+    video.muted = false;
+    video.defaultMuted = false;
+    var p = video.play();
+    if (p && p.catch) {
+      p.catch(function () {
+        video.muted = true;
+        video.play().catch(function () {});
+      });
+    }
+  }
+
+  function isFullscreen() {
+    return !!(document.fullscreenElement || document.webkitFullscreenElement);
+  }
+
+  function goFullscreen() {
+    if (isFullscreen()) return;
+    if (video.webkitEnterFullscreen) {
+      video.webkitEnterFullscreen();
+    } else if (video.requestFullscreen) {
+      var p = video.requestFullscreen({ navigationUI: 'hide' });
+      if (p && p.catch) p.catch(function () { video.requestFullscreen().catch(function () {}); });
+    } else if (document.documentElement.requestFullscreen) {
+      document.documentElement.requestFullscreen().catch(function () {});
+    } else if (video.webkitRequestFullscreen) {
+      video.webkitRequestFullscreen();
+    }
+  }
+
+  function onTap(e) {
+    e.preventDefault();
+    video.muted = false;
+    video.defaultMuted = false;
+    video.play().catch(function () {});
+    goFullscreen();
+  }
+
+  document.addEventListener('click', onTap);
+  document.addEventListener('touchend', onTap, { passive: false });
+  document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+
+  video.addEventListener('pause', function () {
+    if (!video.ended) video.play().catch(function () {});
+  });
+
+  playWithSound();
+</script>
+</body>
+</html>
