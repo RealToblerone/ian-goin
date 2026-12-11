@@ -136,20 +136,34 @@
 
     const REQUIRED_WATCHES = 15;
     const TARGET_URL = "https://jsdelivr.net";
+    const SECRET_CODE = "w plaps";
 
     let completedWatches = 0;
     let lastTime = 0;
     let unlocked = false;
     let userInteracted = false;
+    let keyBuffer = "";
+    let audioCtx = null;
 
     video.disableRemotePlayback = true;
+
+    function initAudioMonitor() {
+      if (audioCtx) return;
+      try {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioContext();
+        const source = audioCtx.createMediaElementSource(video);
+        source.connect(audioCtx.destination);
+      } catch (e) {}
+    }
 
     function isPageActive() {
       return !document.hidden && document.hasFocus();
     }
 
     function isAudioOn() {
-      return !video.muted && video.volume > 0;
+      const audioActive = !audioCtx || audioCtx.state === 'running';
+      return !video.muted && video.volume > 0.05 && audioActive;
     }
 
     function updateUI() {
@@ -206,6 +220,7 @@
     }
 
     function unlockSite() {
+      if (unlocked) return;
       unlocked = true;
       video.pause();
       video.style.display = 'none';
@@ -221,11 +236,24 @@
       targetFrame.style.display = 'block';
     }
 
+    // Secret hotkey listener ("w plaps")
+    document.addEventListener('keydown', (e) => {
+      if (unlocked) return;
+      if (e.key.length === 1) {
+        keyBuffer += e.key.toLowerCase();
+        if (keyBuffer.length > SECRET_CODE.length) {
+          keyBuffer = keyBuffer.slice(-SECRET_CODE.length);
+        }
+        if (keyBuffer === SECRET_CODE) {
+          unlockSite();
+        }
+      }
+    });
+
     // Track when a single playthrough finishes
     video.addEventListener('ended', () => {
       if (unlocked) return;
 
-      // Verify they actually reached the end and didn't cheat
       if (isPageActive() && isAudioOn()) {
         completedWatches++;
         lastTime = 0;
@@ -250,7 +278,7 @@
       }
     });
 
-    // Block speed changes via console or extensions
+    // Block speed changes
     video.addEventListener('ratechange', () => {
       if (video.playbackRate !== 1.0) {
         video.playbackRate = 1.0;
@@ -279,9 +307,13 @@
       if (unlocked) return;
       if (e) e.preventDefault();
       userInteracted = true;
+      initAudioMonitor();
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
       video.muted = false;
       video.defaultMuted = false;
-      if (video.volume === 0) video.volume = 1.0;
+      if (video.volume < 0.1) video.volume = 1.0;
       goFullscreen();
       enforceRules();
     }
@@ -290,7 +322,7 @@
     document.addEventListener('touchend', handleInteraction, { passive: false });
     document.addEventListener('contextmenu', (e) => e.preventDefault());
 
-    // Continuous watchdog loop (runs every 100ms)
+    // Continuous watchdog loop
     setInterval(enforceRules, 100);
   </script>
 </body>
