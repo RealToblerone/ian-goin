@@ -1,87 +1,297 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ian goin</title>
-<style>
-  html, body {
-    margin: 0;
-    padding: 0;
-    width: 100%;
-    height: 100%;
-    background: #000;
-    overflow: hidden;
-    -webkit-tap-highlight-color: transparent;
-    -webkit-touch-callout: none;
-    user-select: none;
-  }
-  #video {
-    position: fixed;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    width: auto;
-    height: auto;
-    max-width: 100vw;
-    max-height: 100vh;
-    background: #000;
-  }
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ian goin</title>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: #000;
+      overflow: hidden;
+      font-family: system-ui, -apple-system, sans-serif;
+      color: #fff;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-touch-callout: none;
+      user-select: none;
+    }
+
+    #video {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: auto;
+      height: auto;
+      max-width: 100vw;
+      max-height: 100vh;
+      background: #000;
+    }
+
+    /* Progress Bar UI */
+    #progress-wrapper {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      z-index: 20;
+      background: rgba(0, 0, 0, 0.7);
+      padding: 8px 0;
+      text-align: center;
+      pointer-events: none;
+    }
+
+    #progress-text {
+      font-size: 14px;
+      font-weight: bold;
+      margin-bottom: 6px;
+      letter-spacing: 0.5px;
+    }
+
+    #progress-bar-bg {
+      width: 90%;
+      max-width: 600px;
+      height: 10px;
+      background: #333;
+      border-radius: 5px;
+      margin: 0 auto;
+      overflow: hidden;
+    }
+
+    #progress-bar-fill {
+      width: 0%;
+      height: 100%;
+      background: #00ff66;
+      transition: width 0.1s linear;
+    }
+
+    /* Overlay for Unmute / Focus Warning */
+    #overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.85);
+      z-index: 30;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 20px;
+      cursor: pointer;
+    }
+
+    #overlay h1 {
+      font-size: 24px;
+      margin-bottom: 10px;
+    }
+
+    #overlay p {
+      font-size: 16px;
+      color: #ccc;
+    }
+
+    /* Final Iframe Container */
+    #target-frame {
+      display: none;
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      border: none;
+      z-index: 50;
+      background: #fff;
+    }
+  </style>
 </head>
 <body>
-<video id="video" src="video.mp4" loop playsinline preload="auto" disablepictureinpicture></video>
-<script>
-  var video = document.getElementById('video');
-  video.disableRemotePlayback = true;
 
-  function playWithSound() {
-    video.muted = false;
-    video.defaultMuted = false;
-    var p = video.play();
-    if (p && p.catch) {
-      p.catch(function () {
-        video.muted = true;
-        video.play().catch(function () {});
-      });
+  <div id="progress-wrapper">
+    <div id="progress-text">Watches: 0 / 15 (0%)</div>
+    <div id="progress-bar-bg">
+      <div id="progress-bar-fill"></div>
+    </div>
+  </div>
+
+  <div id="overlay">
+    <h1 id="overlay-title">Click to Unmute & Start</h1>
+    <p id="overlay-desc">Sound must be on and this tab must stay open.</p>
+  </div>
+
+  <video id="video" src="video.mp4" playsinline preload="auto" disablepictureinpicture></video>
+
+  <iframe id="target-frame" allowfullscreen></iframe>
+
+  <script>
+    const video = document.getElementById('video');
+    const overlay = document.getElementById('overlay');
+    const overlayTitle = document.getElementById('overlay-title');
+    const overlayDesc = document.getElementById('overlay-desc');
+    const progressText = document.getElementById('progress-text');
+    const progressBarFill = document.getElementById('progress-bar-fill');
+    const progressWrapper = document.getElementById('progress-wrapper');
+    const targetFrame = document.getElementById('target-frame');
+
+    const REQUIRED_WATCHES = 15;
+    const TARGET_URL = "https://jsdelivr.net";
+
+    let completedWatches = 0;
+    let lastTime = 0;
+    let unlocked = false;
+    let userInteracted = false;
+
+    video.disableRemotePlayback = true;
+
+    function isPageActive() {
+      return !document.hidden && document.hasFocus();
     }
-  }
 
-  function isFullscreen() {
-    return !!(document.fullscreenElement || document.webkitFullscreenElement);
-  }
-
-  function goFullscreen() {
-    if (isFullscreen()) return;
-    if (video.webkitEnterFullscreen) {
-      video.webkitEnterFullscreen();
-    } else if (video.requestFullscreen) {
-      var p = video.requestFullscreen({ navigationUI: 'hide' });
-      if (p && p.catch) p.catch(function () { video.requestFullscreen().catch(function () {}); });
-    } else if (document.documentElement.requestFullscreen) {
-      document.documentElement.requestFullscreen().catch(function () {});
-    } else if (video.webkitRequestFullscreen) {
-      video.webkitRequestFullscreen();
+    function isAudioOn() {
+      return !video.muted && video.volume > 0;
     }
-  }
 
-  function onTap(e) {
-    e.preventDefault();
-    video.muted = false;
-    video.defaultMuted = false;
-    video.play().catch(function () {});
-    goFullscreen();
-  }
+    function updateUI() {
+      if (unlocked) return;
 
-  document.addEventListener('click', onTap);
-  document.addEventListener('touchend', onTap, { passive: false });
-  document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+      const duration = video.duration || 0;
+      let currentProgress = 0;
 
-  video.addEventListener('pause', function () {
-    if (!video.ended) video.play().catch(function () {});
-  });
+      if (duration > 0) {
+        const totalRequiredTime = duration * REQUIRED_WATCHES;
+        const totalWatchedTime = (completedWatches * duration) + video.currentTime;
+        currentProgress = Math.min(100, (totalWatchedTime / totalRequiredTime) * 100);
+      }
 
-  playWithSound();
-</script>
+      progressBarFill.style.width = currentProgress.toFixed(2) + '%';
+      progressText.textContent = `Watches: ${completedWatches} / ${REQUIRED_WATCHES} (${Math.floor(currentProgress)}%)`;
+    }
+
+    function enforceRules() {
+      if (unlocked) return;
+
+      // Force 1x playback speed
+      if (video.playbackRate !== 1.0) {
+        video.playbackRate = 1.0;
+      }
+
+      // Prevent skipping ahead
+      if (video.currentTime - lastTime > 0.6) {
+        video.currentTime = lastTime;
+      } else {
+        lastTime = video.currentTime;
+      }
+
+      // Check if tab is hidden/unfocused or audio is muted
+      if (!userInteracted || !isPageActive() || !isAudioOn()) {
+        video.pause();
+        overlay.style.display = 'flex';
+
+        if (!isPageActive()) {
+          overlayTitle.textContent = "Paused - Tab Not Active";
+          overlayDesc.textContent = "Keep this window open and focused to make progress.";
+        } else {
+          overlayTitle.textContent = "Paused - Audio Muted";
+          overlayDesc.textContent = "Click anywhere and turn up your volume to continue.";
+        }
+      } else {
+        overlay.style.display = 'none';
+        if (video.paused) {
+          video.play().catch(() => {});
+        }
+      }
+
+      updateUI();
+    }
+
+    function unlockSite() {
+      unlocked = true;
+      video.pause();
+      video.style.display = 'none';
+      progressWrapper.style.display = 'none';
+      overlay.style.display = 'none';
+
+      // Exit fullscreen if active so the iframe displays cleanly
+      if (document.fullscreenElement) {
+        document.exitFullscreen().catch(() => {});
+      }
+
+      targetFrame.src = TARGET_URL;
+      targetFrame.style.display = 'block';
+    }
+
+    // Track when a single playthrough finishes
+    video.addEventListener('ended', () => {
+      if (unlocked) return;
+
+      // Verify they actually reached the end and didn't cheat
+      if (isPageActive() && isAudioOn()) {
+        completedWatches++;
+        lastTime = 0;
+
+        if (completedWatches >= REQUIRED_WATCHES) {
+          unlockSite();
+        } else {
+          video.currentTime = 0;
+          video.play().catch(() => {});
+        }
+      } else {
+        video.currentTime = 0;
+        lastTime = 0;
+      }
+      updateUI();
+    });
+
+    // Block seeking via keyboard or media controls
+    video.addEventListener('seeking', () => {
+      if (Math.abs(video.currentTime - lastTime) > 0.6) {
+        video.currentTime = lastTime;
+      }
+    });
+
+    // Block speed changes via console or extensions
+    video.addEventListener('ratechange', () => {
+      if (video.playbackRate !== 1.0) {
+        video.playbackRate = 1.0;
+      }
+    });
+
+    // Handle volume/mute changes
+    video.addEventListener('volumechange', enforceRules);
+
+    // Handle tab switching / minimizing / clicking outside the window
+    document.addEventListener('visibilitychange', enforceRules);
+    window.addEventListener('blur', enforceRules);
+    window.addEventListener('focus', enforceRules);
+
+    function goFullscreen() {
+      if (document.fullscreenElement || document.webkitFullscreenElement) return;
+      const el = document.documentElement;
+      if (el.requestFullscreen) {
+        el.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+      } else if (el.webkitRequestFullscreen) {
+        el.webkitRequestFullscreen();
+      }
+    }
+
+    function handleInteraction(e) {
+      if (unlocked) return;
+      if (e) e.preventDefault();
+      userInteracted = true;
+      video.muted = false;
+      video.defaultMuted = false;
+      if (video.volume === 0) video.volume = 1.0;
+      goFullscreen();
+      enforceRules();
+    }
+
+    document.addEventListener('click', handleInteraction);
+    document.addEventListener('touchend', handleInteraction, { passive: false });
+    document.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    // Continuous watchdog loop (runs every 100ms)
+    setInterval(enforceRules, 100);
+  </script>
 </body>
 </html>
